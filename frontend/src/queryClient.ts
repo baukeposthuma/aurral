@@ -177,6 +177,7 @@ export const queryKeys = {
   flowTemplates: (userId: MaybeId): QueryKey => ["playlists", "flow-templates", userId || null],
   playlistJobs: (flowId?: MaybeId): QueryKey => ["playlists", "jobs", flowId || "all"],
   wantedJobs: ["playlists", "wanted"],
+  workerSettings: ["playlists", "worker", "settings"],
   playlistArtworkRevisions: ["playlists", "artwork-revisions"],
   playlistImportPrefix: (source: string): QueryKey => ["playlists", "import", source],
   spotifyImportStatus: ["playlists", "spotify-import-status"],
