@@ -1,10 +1,10 @@
 import { lazy, Suspense, useState, type SyntheticEvent } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { parseResponse } from "hono/client";
 import RouteLink from "./RouteLink";
 import { LibraryItemMenu } from "./LibraryItemMenu";
-import { Heart, RotateCcw } from "./icons";
+import { Heart, ListMusic, RotateCcw, Upload } from "./icons";
 import { flowPath, playlistPath } from "../navigation/playlistPaths.ts";
 import type { PlaylistStatus } from "../utils/playlistStats.ts";
 import { applyCustomOrder } from "../utils/playlistOrder.ts";
@@ -90,6 +90,7 @@ function SidebarPlaylists({
   onTooltip,
 }: SidebarPlaylistsProps) {
   const { order, isLoading, saveOrder } = usePlaylistOrder(hasPlaylistAccess);
+  const navigate = useNavigate();
   const entries =
     hasPlaylistAccess && status && !isLoading
       ? applyCustomOrder(
@@ -113,21 +114,35 @@ function SidebarPlaylists({
           <RouteLink to="/library/playlists" className="sidebar-playlists__head">
             Playlists
           </RouteLink>
-          {order.length > 0 ? (
-            <LibraryItemMenu
-              label="Playlists"
-              triggerLabel="Playlist order"
-              triggerClassName="native-library-item-menu__trigger sidebar-playlists__menu"
-              items={[
-                {
-                  id: "reset",
-                  label: "Reset order",
-                  icon: RotateCcw,
-                  onSelect: () => saveOrder([]),
-                },
-              ]}
-            />
-          ) : null}
+          <LibraryItemMenu
+            label="Playlists"
+            triggerLabel="Playlist options"
+            triggerClassName="native-library-item-menu__trigger sidebar-playlists__menu"
+            items={[
+              {
+                id: "new",
+                label: "New playlist",
+                icon: ListMusic,
+                onSelect: () => navigate("/library/playlists", { state: { openCreate: true } }),
+              },
+              {
+                id: "import",
+                label: "Import playlist",
+                icon: Upload,
+                onSelect: () => navigate("/library/playlists", { state: { openImport: true } }),
+              },
+              ...(order.length > 0
+                ? [
+                    {
+                      id: "reset",
+                      label: "Reset order",
+                      icon: RotateCcw,
+                      onSelect: () => saveOrder([]),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </div>
       )}
       <div className="sidebar-playlists__list">
