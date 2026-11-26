@@ -22,8 +22,16 @@ import {
 import { staticPlaylistsClient } from "../utils/api/clients/staticPlaylists.ts";
 import { getApiErrorMessage } from "../utils/api/errors.ts";
 import { queryKeys } from "../queryClient.ts";
+import type { SidebarPlaylistEntry } from "./SidebarSortablePlaylists.tsx";
 
 const SidebarSortablePlaylists = lazy(() => import("./SidebarSortablePlaylists"));
+// The menus load on the first right-click, keeping them out of the first page load.
+const SidebarStaticPlaylistMenu = lazy(() =>
+  import("./SidebarPlaylistMenu.tsx").then((m) => ({ default: m.SidebarStaticPlaylistMenu })),
+);
+const SidebarFlowMenu = lazy(() =>
+  import("./SidebarPlaylistMenu.tsx").then((m) => ({ default: m.SidebarFlowMenu })),
+);
 
 type SidebarPlaylistsProps = {
   status: PlaylistStatus | undefined;
@@ -174,9 +182,10 @@ function SidebarPlaylists({
   const navigate = useNavigate();
   const { user } = useAuth();
   const dragActive = useActivePlaylistDrag();
+  const [menu, setMenu] = useState<{ id: string; at: { x: number; y: number } } | null>(null);
   const dropTracks = useDropTracks();
   const dropNewPlaylist = useDropNewPlaylist(status?.staticPlaylists ?? [], saveOrder);
-  const entries =
+  const entries: SidebarPlaylistEntry[] =
     hasPlaylistAccess && status && !isLoading
       ? applyCustomOrder(
           [
@@ -186,18 +195,21 @@ function SidebarPlaylists({
               kind: "Playlist",
               path: playlistPath(playlist.id),
               droppable: canAddTracksToPlaylist(playlist, user?.id),
+              playlist,
             })),
-            ...status.flows.map(({ id, name }) => ({
-              id,
-              name,
+            ...status.flows.map((flow) => ({
+              id: flow.id,
+              name: flow.name,
               kind: "Flow",
-              path: flowPath(id),
+              path: flowPath(flow.id),
               droppable: false,
+              flow,
             })),
           ],
           order,
         )
       : [];
+  const menuEntry = menu ? entries.find((entry) => entry.id === menu.id) : undefined;
 
   return (
     <nav className="sidebar-playlists" aria-label="Your playlists">
@@ -247,6 +259,7 @@ function SidebarPlaylists({
               onTooltip={onTooltip}
               onReorder={saveOrder}
               dragActive={dragActive}
+              onOpenMenu={(menuEntry, at) => setMenu({ id: menuEntry.id, at })}
               onDropTracks={(playlistId, drag) => void dropTracks(playlistId, drag)}
               onDropNewPlaylist={(index, where, drag) =>
                 void dropNewPlaylist(drag, (playlistId) => {
@@ -259,6 +272,13 @@ function SidebarPlaylists({
           </Suspense>
         ) : null}
       </div>
+      <Suspense fallback={null}>
+        {menuEntry?.playlist && menu ? (
+          <SidebarStaticPlaylistMenu key={menu.id} playlist={menuEntry.playlist} at={menu.at} />
+        ) : menuEntry?.flow && menu ? (
+          <SidebarFlowMenu key={menu.id} flow={menuEntry.flow} at={menu.at} />
+        ) : null}
+      </Suspense>
     </nav>
   );
 }

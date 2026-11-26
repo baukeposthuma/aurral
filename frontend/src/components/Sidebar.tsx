@@ -7,6 +7,7 @@ import {
   useEffect,
   useCallback,
   useMemo,
+  type RefObject,
   type SyntheticEvent,
 } from "react";
 import {
@@ -29,6 +30,7 @@ import SidebarPlaylists from "./SidebarPlaylists";
 const SidebarPlayer = lazy(() => import("./SidebarPlayer"));
 const SidebarStageBackdrop = lazy(() => import("./SidebarStageBackdrop"));
 import { useSectionNav } from "../navigation/useSectionNav.ts";
+import type { LibraryItemMenuHandle } from "./LibraryItemMenu";
 import {
   getSidebarStageBackdropEnabled,
   resolveSidebarStageBackdropVariant,
@@ -40,6 +42,7 @@ type SidebarProps = {
   width?: number;
   onToggle: () => void;
   onRestorePlayer: (() => void) | null;
+  playerMenuRef: RefObject<LibraryItemMenuHandle | null>;
 };
 
 type SidebarNavItem = {
@@ -50,7 +53,7 @@ type SidebarNavItem = {
   permission?: string;
 };
 
-function Sidebar({ mode, width = 208, onToggle, onRestorePlayer }: SidebarProps) {
+function Sidebar({ mode, width = 208, onToggle, onRestorePlayer, playerMenuRef }: SidebarProps) {
   const location = useLocation();
   const { user, bootstrap } = useAuth();
   const logo = useSiteLogo();
@@ -240,6 +243,7 @@ function Sidebar({ mode, width = 208, onToggle, onRestorePlayer }: SidebarProps)
                 <SidebarPlayer
                   iconsOnly={isIcons}
                   onRestore={onRestorePlayer}
+                  menuRef={playerMenuRef}
                   onTooltip={isIcons ? positionSidebarTooltip : undefined}
                 />
               </Suspense>

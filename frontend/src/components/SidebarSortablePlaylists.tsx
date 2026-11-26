@@ -7,6 +7,7 @@ import { SortableList } from "./SortableList";
 import { usePlaylistArtwork } from "../hooks/usePlaylistArtwork.ts";
 import { PlaylistArtworkThumb } from "./PlaylistArtworkThumb.tsx";
 import { activePlaylistDrag, type PlaylistDrag } from "../utils/playlistDrag.ts";
+import type { Flow, StaticPlaylist } from "../utils/playlistStats.ts";
 
 export type SidebarPlaylistEntry = {
   id: string;
@@ -14,6 +15,8 @@ export type SidebarPlaylistEntry = {
   kind: string;
   path: string;
   droppable: boolean;
+  playlist?: StaticPlaylist;
+  flow?: Flow;
 };
 
 export type DropZone = "into" | "before" | "after";
@@ -31,6 +34,7 @@ function SidebarPlaylistRow({
   dragActive,
   onDropTracks,
   onDropNewPlaylist,
+  onOpenMenu,
 }: {
   entry: SidebarPlaylistEntry;
   iconsOnly: boolean;
@@ -38,6 +42,7 @@ function SidebarPlaylistRow({
   dragActive: PlaylistDrag | null;
   onDropTracks: (playlistId: string, drag: PlaylistDrag) => void;
   onDropNewPlaylist: (where: Exclude<DropZone, "into">, drag: PlaylistDrag) => void;
+  onOpenMenu: (entry: SidebarPlaylistEntry, at: { x: number; y: number }) => void;
 }) {
   const { pathname } = useLocation();
   const { artworkUrlFor } = usePlaylistArtwork();
@@ -92,6 +97,11 @@ function SidebarPlaylistRow({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
+      onContextMenu={(event) => {
+        if (!entry.playlist && !entry.flow) return;
+        event.preventDefault();
+        onOpenMenu(entry, { x: event.clientX, y: event.clientY });
+      }}
       onMouseEnter={onTooltip}
       onFocus={onTooltip}
       {...listeners}
@@ -122,6 +132,7 @@ export default function SidebarSortablePlaylists({
   dragActive,
   onDropTracks,
   onDropNewPlaylist,
+  onOpenMenu,
 }: {
   entries: SidebarPlaylistEntry[];
   iconsOnly: boolean;
@@ -130,6 +141,7 @@ export default function SidebarSortablePlaylists({
   dragActive: PlaylistDrag | null;
   onDropTracks: (playlistId: string, drag: PlaylistDrag) => void;
   onDropNewPlaylist: (index: number, where: Exclude<DropZone, "into">, drag: PlaylistDrag) => void;
+  onOpenMenu: (entry: SidebarPlaylistEntry, at: { x: number; y: number }) => void;
 }) {
   return (
     <SortableList
@@ -145,6 +157,7 @@ export default function SidebarSortablePlaylists({
           onTooltip={onTooltip}
           dragActive={dragActive}
           onDropTracks={onDropTracks}
+          onOpenMenu={onOpenMenu}
           onDropNewPlaylist={(where, drag) => onDropNewPlaylist(index, where, drag)}
         />
       ))}
