@@ -419,7 +419,19 @@ function ArtistDetailsPage() {
           <ArtworkTint src={artistCoverImage} onWash={setHeroWash} />
         </Suspense>
       ) : null}
-      <ArtistDetailsHero artist={artist} coverImages={coverImages} onCoverError={refreshCover} />
+      <ArtistDetailsHero
+        artist={artist}
+        coverImages={coverImages}
+        onCoverError={refreshCover}
+        drag={
+          hasPermission("accessPlaylists") && previewTracks.length
+            ? {
+                label: artist?.name || artistNameFromNav || "Artist",
+                load: () => resolvedTracks.map(buildPreviewTrackPayload),
+              }
+            : null
+        }
+      />
 
       <ArtistDetailsActionBar
         library={library}

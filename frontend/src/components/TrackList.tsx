@@ -34,6 +34,7 @@ import Tooltip from "./Tooltip";
 import TooltipButton from "./TooltipButton";
 import RouteLink from "./RouteLink";
 import { MainScrollContext } from "../contexts/mainScrollContext.ts";
+import { playlistDragProps, type PlaylistDrag } from "../utils/playlistDrag.ts";
 
 const SortableTrackList = lazy(() => import("./SortableTrackList.tsx"));
 
@@ -104,6 +105,7 @@ export type TrackListRow = {
   menu?: Omit<ComponentProps<typeof LibraryItemMenu>, "label">;
   menuElement?: ReactNode;
   favorite?: { active: boolean; pending: boolean; onToggle: () => void } | null;
+  drag?: PlaylistDrag | null;
 };
 
 export { FavoriteButton } from "./FavoriteButton";
@@ -379,6 +381,7 @@ export function TrackList({
           (row.missing && row.previewOnly ? " is-preview" : "")
         }
         data-library-menu-target={row.menu || row.menuElement ? true : undefined}
+        {...(drag || index === null ? {} : playlistDragProps(row.drag))}
         role={index === null ? undefined : "listitem"}
         aria-current={row.active ? "true" : undefined}
       >

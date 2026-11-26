@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, type SyntheticEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { parseResponse } from "hono/client";
 import RouteLink from "./RouteLink";
 import { LibraryItemMenu } from "./LibraryItemMenu";
@@ -12,6 +12,16 @@ import { playlistOrderQueryOptions } from "../utils/playlistOrderQuery.ts";
 import { usersClient } from "../utils/api/clients/users.ts";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
+import { useTrackSaveActions } from "../hooks/useTrackSaveActions.ts";
+import { useActivePlaylistDrag, type PlaylistDrag } from "../utils/playlistDrag.ts";
+import {
+  canAddTracksToPlaylist,
+  normalizePlaylistTrackEntry,
+  reserveUniquePlaylistName,
+} from "../utils/staticPlaylists.ts";
+import { staticPlaylistsClient } from "../utils/api/clients/staticPlaylists.ts";
+import { getApiErrorMessage } from "../utils/api/errors.ts";
+import { queryKeys } from "../queryClient.ts";
 
 const SidebarSortablePlaylists = lazy(() => import("./SidebarSortablePlaylists"));
 
@@ -83,6 +93,77 @@ function SidebarFavoritesRow({
   );
 }
 
+async function loadDraggedTracks(drag: PlaylistDrag, showError: (message: string) => void) {
+  try {
+    const tracks = await drag.load();
+    if (tracks.length === 0) showError(`Nothing to add from ${drag.label}`);
+    return tracks;
+  } catch {
+    showError(`Couldn't load ${drag.label}. Nothing was added.`);
+    return [];
+  }
+}
+
+function useDropTracks() {
+  const { showError } = useToast();
+  const { onBulkAddToPlaylist } = useTrackSaveActions();
+  return async (playlistId: string, drag: PlaylistDrag) => {
+    if (!onBulkAddToPlaylist) return;
+    const tracks = await loadDraggedTracks(drag, showError);
+    if (tracks.length) await onBulkAddToPlaylist(tracks, { playlistId });
+  };
+}
+
+const PLAYLIST_APPEAR_TIMEOUT_MS = 30_000;
+
+function playlistAppears(queryClient: QueryClient, playlistId: string) {
+  const present = () =>
+    queryClient
+      .getQueryData<PlaylistStatus>(queryKeys.playlistStatus)
+      ?.staticPlaylists.some((playlist) => playlist.id === playlistId) === true;
+  return new Promise<boolean>((resolve) => {
+    if (present()) return resolve(true);
+    const stop = (found: boolean) => {
+      window.clearTimeout(timeout);
+      unsubscribe();
+      resolve(found);
+    };
+    const unsubscribe = queryClient.getQueryCache().subscribe(() => {
+      if (present()) stop(true);
+    });
+    const timeout = window.setTimeout(() => stop(false), PLAYLIST_APPEAR_TIMEOUT_MS);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.playlistStatus });
+  });
+}
+
+function useDropNewPlaylist(
+  playlists: PlaylistStatus["staticPlaylists"],
+  saveOrder: (ids: string[]) => void,
+) {
+  const { showSuccess, showError } = useToast();
+  const queryClient = useQueryClient();
+  return async (drag: PlaylistDrag, orderWithNew: (playlistId: string) => string[]) => {
+    const tracks = (await loadDraggedTracks(drag, showError))
+      .map(normalizePlaylistTrackEntry)
+      .filter((track) => track !== null);
+    if (tracks.length === 0) return;
+    const name = reserveUniquePlaylistName(playlists, drag.newPlaylistName ?? drag.label);
+    try {
+      const { playlistId } = await parseResponse(
+        staticPlaylistsClient["static-playlists"].$post({ json: { name, tracks } }),
+      );
+      showSuccess(`Created ${name}`);
+      // The server creates the playlist in its queue, and the saved order keeps
+      // only playlists that exist, so the order waits until the new one shows up.
+      if (playlistId && (await playlistAppears(queryClient, playlistId))) {
+        saveOrder(orderWithNew(playlistId));
+      }
+    } catch (error) {
+      showError(getApiErrorMessage(error, "Couldn't create the playlist. Nothing was added."));
+    }
+  };
+}
+
 function SidebarPlaylists({
   status,
   hasPlaylistAccess,
@@ -91,17 +172,28 @@ function SidebarPlaylists({
 }: SidebarPlaylistsProps) {
   const { order, isLoading, saveOrder } = usePlaylistOrder(hasPlaylistAccess);
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const dragActive = useActivePlaylistDrag();
+  const dropTracks = useDropTracks();
+  const dropNewPlaylist = useDropNewPlaylist(status?.staticPlaylists ?? [], saveOrder);
   const entries =
     hasPlaylistAccess && status && !isLoading
       ? applyCustomOrder(
           [
-            ...status.staticPlaylists.map(({ id, name }) => ({
+            ...status.staticPlaylists.map((playlist) => ({
+              id: playlist.id,
+              name: playlist.name,
+              kind: "Playlist",
+              path: playlistPath(playlist.id),
+              droppable: canAddTracksToPlaylist(playlist, user?.id),
+            })),
+            ...status.flows.map(({ id, name }) => ({
               id,
               name,
-              kind: "Playlist",
-              path: playlistPath(id),
+              kind: "Flow",
+              path: flowPath(id),
+              droppable: false,
             })),
-            ...status.flows.map(({ id, name }) => ({ id, name, kind: "Flow", path: flowPath(id) })),
           ],
           order,
         )
@@ -154,6 +246,15 @@ function SidebarPlaylists({
               iconsOnly={iconsOnly}
               onTooltip={onTooltip}
               onReorder={saveOrder}
+              dragActive={dragActive}
+              onDropTracks={(playlistId, drag) => void dropTracks(playlistId, drag)}
+              onDropNewPlaylist={(index, where, drag) =>
+                void dropNewPlaylist(drag, (playlistId) => {
+                  const ids = entries.map(({ id }) => id);
+                  ids.splice(where === "before" ? index : index + 1, 0, playlistId);
+                  return ids;
+                })
+              }
             />
           </Suspense>
         ) : null}

@@ -100,6 +100,11 @@ export function ArtistDetailsPreviewTracks({
                 playing={active && isArtistPlaybackActive}
                 previewOnly={previewOnly}
                 onPlay={queueTrack ? () => handlePreviewPlay(entry) : null}
+                drag={
+                  onAddTrackToPlaylist && resolveMembershipTrack
+                    ? { label: track.title, load: () => [resolveMembershipTrack(entry)] }
+                    : null
+                }
                 menu={
                   onAddTrackToPlaylist || queueTrack ? (
                     <TrackPlaylistMenu

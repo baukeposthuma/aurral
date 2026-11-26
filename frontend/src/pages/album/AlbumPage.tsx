@@ -76,6 +76,7 @@ import { useLibraryAlbumState } from "./useLibraryAlbumState.ts";
 import { useReleaseCover } from "./useReleaseCover.ts";
 import { useAlbumEditions } from "./useAlbumEditions.tsx";
 import { getApiErrorMessage } from "../../utils/api/errors.ts";
+import { combinedDrag } from "../../utils/playlistDrag.ts";
 
 const ArtworkLightbox = lazy(() => import("../../components/ArtworkLightbox.tsx"));
 const StatePanel = lazy(() => import("../../components/StatePanel"));
@@ -633,6 +634,14 @@ function AlbumPage() {
       {actions.renderModals()}
       {albumState.albumMonitoring.dialog}
       <CollectionHeader
+        drag={
+          libraryAlbum
+            ? actions.collectionDrag(title || "Album", loadAlbumDetail)
+            : combinedDrag(
+                title || "Album",
+                rows.map((row) => row.drag),
+              )
+        }
         cover={
           !artwork && headerPending ? (
             <SkeletonShape className="skeleton-fill" />
