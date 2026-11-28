@@ -24,6 +24,7 @@ export function testWebSocketClient(
         addArtist: false,
         addAlbum: false,
         changeMonitoring: false,
+        startMonitoring: false,
         deleteArtist: false,
         deleteAlbum: false,
         deleteTrack: false,

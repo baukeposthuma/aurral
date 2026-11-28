@@ -536,6 +536,7 @@ export function useLibraryActions({
   const canAddTracks = hasPermission("addAlbum");
   const canSearchManually = canAddTracks && hasPermission("accessPlaylists");
   const canChangeMonitoring = hasPermission("changeMonitoring");
+  const canStartMonitoring = canChangeMonitoring || hasPermission("startMonitoring");
   const canEditArtwork = !isPreviewLibrary && (canAddTracks || canChangeMonitoring);
   const { isAlbumDownloading, isTrackDownloading } = useActiveDownloads();
   const canEditArtistMbid = hasPermission("addArtist");
@@ -827,6 +828,7 @@ export function useLibraryActions({
   );
   const trackMonitoring = useTrackMonitoring({
     canChange: canChangeMonitoring,
+    canStart: canStartMonitoring,
     onChanged: updateTrackMonitoringState,
   });
   const updateAlbumMonitoringState = useCallback(
@@ -849,6 +851,7 @@ export function useLibraryActions({
   const albumMonitoring = useAlbumListMonitoring({
     enabled: !isPreviewLibrary,
     canChange: canChangeMonitoring,
+    canStart: canStartMonitoring,
     onChanged: updateAlbumMonitoringState,
   });
   const [pendingArtistMonitoring, setPendingArtistMonitoring] = useState<{
@@ -1940,6 +1943,7 @@ export function useLibraryActions({
     canDeleteArtist,
     canAddTracks,
     canChangeMonitoring,
+    canStartMonitoring,
     canEditArtistMbid,
     isAlbumDownloading,
     openLibraryRemoval,

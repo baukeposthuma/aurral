@@ -55,6 +55,19 @@ export const requirePermission = (permission: Permission) =>
     await next();
   });
 
+export const requireAnyPermission = (...permissions: Permission[]) =>
+  createMiddleware<SignedIn>(async (c, next) => {
+    const user = c.get("user");
+    if (!user) return unauthorized(c);
+    if (!permissions.some((permission) => hasPermission(user, permission))) {
+      return c.json(
+        { error: "Forbidden", message: `Permission required: ${permissions.join(" or ")}` },
+        403,
+      );
+    }
+    await next();
+  });
+
 export const requireRecentAuth = (maxAgeMinutes?: number) =>
   createMiddleware<SignedIn>(async (c, next) => {
     if (!c.get("user")) return unauthorized(c);

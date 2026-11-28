@@ -124,6 +124,7 @@ function ArtistDetailsPage() {
   const [tasteActionPending, setTasteActionPending] = useState<TasteAction | null>(null);
   const canAddAlbum = hasPermission("addAlbum");
   const canChangeMonitoring = hasPermission("changeMonitoring");
+  const canStartMonitoring = canChangeMonitoring || hasPermission("startMonitoring");
   const {
     artist,
     coverImages,
@@ -441,6 +442,7 @@ function ArtistDetailsPage() {
         librarySummary={librarySummary}
         loadingLibrary={loadingLibrary}
         canChangeMonitoring={canChangeMonitoring}
+        canStartMonitoring={canStartMonitoring}
         canAddArtist={canAddArtist}
         buildingQueue={buildingQueue}
         isArtistPlaybackActive={isArtistPlaybackActive}

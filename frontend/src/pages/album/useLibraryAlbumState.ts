@@ -38,6 +38,7 @@ export function useLibraryAlbumState({
     setLibrary,
     canAddTracks,
     canChangeMonitoring,
+    canStartMonitoring,
     isAlbumDownloading,
     trackDownloadStates,
     setTrackDownloadStates,
@@ -94,6 +95,7 @@ export function useLibraryAlbumState({
     album: libraryAlbum,
     enabled: Boolean(libraryAlbum) && !isPreviewLibrary,
     canChange: canChangeMonitoring,
+    canStart: canStartMonitoring,
     hasMissingTracks: hasMissingAlbumTracks,
     onChanged: updateAlbumMonitoringState,
   });

@@ -511,3 +511,29 @@ test("GET /api/library/home returns ordered rails, deduplicated albums, recent t
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("start-only monitoring can turn monitoring on with default rules but never change or stop it", async () => {
+  const asStarter = signedInAs(testUser(1, { permissions: { startMonitoring: true } })).route(
+    "/",
+    api,
+  );
+  const put = (url: string, body: unknown) =>
+    asStarter.request(url, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const artist = "/library/artists/74444444-4444-4444-8444-444444444444";
+  const forbidden: [string, unknown][] = [
+    [artist, { monitoring: { monitored: false } }],
+    [artist, { monitoring: { monitored: true, useDefault: false, rules: {} } }],
+    ["/library/albums/1", { monitored: false }],
+    ["/library/tracks/1", { monitored: false }],
+  ];
+  for (const [url, body] of forbidden) {
+    const response = await put(url, body);
+    assert.equal(response.status, 403, `${url} ${JSON.stringify(body)}`);
+  }
+  assert.notEqual((await put("/library/tracks/1", { monitored: true })).status, 403);
+  assert.notEqual((await put("/library/albums/1", { monitored: true })).status, 403);
+});

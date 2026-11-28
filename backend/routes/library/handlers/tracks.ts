@@ -4,7 +4,7 @@ import * as v from "valibot";
 import { libraryManager } from "../../../services/libraryManager.ts";
 import { cacheFor, noCache } from "../../../middleware/cacheHeaders.ts";
 import { hasPermission } from "../../../services/auth.ts";
-import { requireAdmin, requireAuth, requirePermission } from "../../../middleware/guards.ts";
+import { requireAdmin, requireAnyPermission, requireAuth } from "../../../middleware/guards.ts";
 import type { AppEnv } from "../../../middleware/requestUser.ts";
 import { validate } from "../../../middleware/validate.ts";
 import { getAlbumTracksByAlbumMbid } from "../../../services/providers/metadataProvider.ts";
@@ -133,10 +133,16 @@ export default new Hono<AppEnv>()
   .put(
     "/tracks/:trackId",
     requireAuth,
-    requirePermission("changeMonitoring"),
+    requireAnyPermission("changeMonitoring", "startMonitoring"),
     validate("json", trackMonitoringInput),
     async (c) => {
       const { monitored } = c.req.valid("json");
+      if (!hasPermission(c.var.user, "changeMonitoring") && monitored !== true) {
+        return c.json(
+          { error: "Forbidden", message: "Permission required: changeMonitoring" },
+          403,
+        );
+      }
       try {
         const result = await libraryManager.setTrackMonitoring(c.req.param("trackId"), {
           monitored,

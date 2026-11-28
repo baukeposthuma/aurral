@@ -262,6 +262,7 @@ export function buildPermissions(role: string, permissions?: UserPermissions) {
       addArtist: true,
       addAlbum: true,
       changeMonitoring: true,
+      startMonitoring: true,
       deleteArtist: true,
       deleteAlbum: true,
       deleteTrack: true,

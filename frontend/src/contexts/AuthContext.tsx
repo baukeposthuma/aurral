@@ -191,6 +191,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               addArtist: true,
               addAlbum: true,
               changeMonitoring: true,
+              startMonitoring: true,
               deleteArtist: true,
               deleteAlbum: true,
               deleteTrack: true,

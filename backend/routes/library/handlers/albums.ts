@@ -2,7 +2,11 @@ import { Hono, type Context } from "hono";
 import * as v from "valibot";
 import { libraryManager } from "../../../services/libraryManager.ts";
 import { cacheFor, noCache } from "../../../middleware/cacheHeaders.ts";
-import { requireAuth, requirePermission } from "../../../middleware/guards.ts";
+import {
+  requireAnyPermission,
+  requireAuth,
+  requirePermission,
+} from "../../../middleware/guards.ts";
 import type { AppEnv } from "../../../middleware/requestUser.ts";
 import { validate } from "../../../middleware/validate.ts";
 import { logger } from "../../../services/logger.ts";
@@ -10,6 +14,7 @@ import { asAppError } from "../../../../lib/errors.ts";
 import { UUID_REGEX } from "../../../../lib/uuid.ts";
 import { isErrorStatus, isFailure } from "../../shared/errorStatus.ts";
 import { resolveDeezerAlbumToMbid } from "../../../services/apiClients/index.ts";
+import { hasPermission } from "../../../services/auth.ts";
 import {
   recordAlbumRequested,
   recordAlbumSearchCompleted,
@@ -193,9 +198,18 @@ export default new Hono<AppEnv>()
   .put(
     "/albums/:albumId",
     requireAuth,
-    requirePermission("changeMonitoring"),
+    requireAnyPermission("changeMonitoring", "startMonitoring"),
     validate("json", monitoredInput),
     async (c) => {
+      if (
+        !hasPermission(c.var.user, "changeMonitoring") &&
+        c.req.valid("json").monitored !== true
+      ) {
+        return c.json(
+          { error: "Forbidden", message: "Permission required: changeMonitoring" },
+          403,
+        );
+      }
       try {
         const result = await libraryManager.setAlbumMonitoring(
           c.req.param("albumId"),

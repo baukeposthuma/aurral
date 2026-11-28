@@ -26,6 +26,8 @@ export interface LibraryAlbumRef extends AlbumMonitoredRef {
 interface AlbumListMonitoringOptions {
   enabled: boolean;
   canChange: boolean;
+  // Lets a user turn monitoring on without being able to change or stop it.
+  canStart?: boolean;
   scopedAlbumId?: AlbumId | null;
   onChanged?: (albumId: AlbumId, result: MonitoringResult) => void;
 }
@@ -38,6 +40,7 @@ interface AlbumMonitoringOptions extends Omit<AlbumListMonitoringOptions, "scope
 export function useAlbumListMonitoring({
   enabled,
   canChange,
+  canStart = canChange,
   scopedAlbumId,
   onChanged,
 }: AlbumListMonitoringOptions) {
@@ -112,9 +115,9 @@ export function useAlbumListMonitoring({
     album: LibraryAlbumRef | null,
     { hasMissingTracks = false }: { hasMissingTracks?: boolean } = {},
   ) => {
-    if (!canChange || !album) return null;
+    if (!(canChange || canStart) || !album) return null;
     const monitored = getMonitored(album);
-    if (monitored === null) return null;
+    if (monitored === null || (monitored && !canChange)) return null;
     const action = getMonitoringMenuAction({ monitored, hasMissing: hasMissingTracks });
     if (!action) return null;
     return {
@@ -154,18 +157,20 @@ export function useAlbumMonitoring({
   album,
   enabled,
   canChange,
+  canStart = canChange,
   hasMissingTracks,
   onChanged,
 }: AlbumMonitoringOptions) {
   const list = useAlbumListMonitoring({
     enabled,
     canChange,
+    canStart,
     scopedAlbumId: album?.id ?? null,
     onChanged,
   });
   const monitored = list.getMonitored(album);
   if (monitored === null) return { monitored: null, menuItem: null, dialog: null };
-  if (!canChange) return { monitored, menuItem: null, dialog: null };
+  if (!canChange && (monitored || !canStart)) return { monitored, menuItem: null, dialog: null };
   return {
     monitored,
     menuItem: list.getMenuItem(album, { hasMissingTracks }),

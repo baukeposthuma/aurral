@@ -711,6 +711,7 @@ function LibraryPage() {
     mbid: !isPreviewLibrary ? libraryArtist?.mbid : null,
     artistName: libraryArtist?.name,
     canChange: actions.canChangeMonitoring,
+    canStart: actions.canStartMonitoring,
     canAdd: actions.canEditArtistMbid,
     onChanged: invalidateLibraryViews,
   });

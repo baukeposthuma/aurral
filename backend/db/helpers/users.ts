@@ -74,6 +74,7 @@ const DEFAULT_PERMISSIONS = {
   addArtist: true,
   addAlbum: true,
   changeMonitoring: false,
+  startMonitoring: false,
   deleteArtist: false,
   deleteAlbum: false,
   deleteTrack: false,

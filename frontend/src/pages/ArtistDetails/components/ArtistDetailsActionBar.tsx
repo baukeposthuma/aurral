@@ -57,6 +57,7 @@ export function ArtistDetailsActionBar({
   librarySummary = null,
   loadingLibrary,
   canChangeMonitoring,
+  canStartMonitoring,
   canAddArtist,
   buildingQueue = false,
   isArtistPlaybackActive,
@@ -76,6 +77,7 @@ export function ArtistDetailsActionBar({
   librarySummary?: ArtistLibrarySummary | null;
   loadingLibrary: boolean;
   canChangeMonitoring: boolean;
+  canStartMonitoring: boolean;
   canAddArtist: boolean;
   buildingQueue?: boolean;
   isArtistPlaybackActive: boolean;
@@ -107,6 +109,7 @@ export function ArtistDetailsActionBar({
         mbid={mbid}
         artistName={artistName}
         canChange={canChangeMonitoring}
+        canStart={canStartMonitoring}
         canAdd={canAddArtist}
         onChanged={library.reloadLibraryState}
       />

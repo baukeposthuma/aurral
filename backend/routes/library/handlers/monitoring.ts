@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import * as v from "valibot";
 import { UUID_REGEX } from "../../../../lib/uuid.ts";
 import { noCache } from "../../../middleware/cacheHeaders.ts";
-import { requireAdmin, requireAuth, requirePermission } from "../../../middleware/guards.ts";
+import { requireAdmin, requireAnyPermission, requireAuth } from "../../../middleware/guards.ts";
 import type { AppEnv } from "../../../middleware/requestUser.ts";
 import { validate } from "../../../middleware/validate.ts";
 import { removeMonitoringExclusion } from "../../../services/monitoringStore.ts";
@@ -47,7 +47,7 @@ export default new Hono<AppEnv>()
   .post(
     "/artists/:mbid/monitoring/preview",
     requireAuth,
-    requirePermission("changeMonitoring"),
+    requireAnyPermission("changeMonitoring", "startMonitoring"),
     validate("json", previewInput),
     async (c) => {
       const mbid = c.req.param("mbid");
@@ -123,15 +123,20 @@ export default new Hono<AppEnv>()
       return sendError(c, error, "Failed to read monitoring exclusions");
     }
   })
-  .delete("/monitoring/exclusions/:id", requireAuth, requirePermission("changeMonitoring"), (c) => {
-    const id = Number(c.req.param("id"));
-    if (!Number.isSafeInteger(id) || id <= 0) {
-      return c.json({ error: "id must be a positive integer" }, 400);
-    }
-    try {
-      if (!removeMonitoringExclusion(id)) return c.json({ error: "Exclusion not found" }, 404);
-      return c.json({ success: true }, 200);
-    } catch (error) {
-      return sendError(c, error, "Failed to remove the exclusion");
-    }
-  });
+  .delete(
+    "/monitoring/exclusions/:id",
+    requireAuth,
+    requireAnyPermission("changeMonitoring", "startMonitoring"),
+    (c) => {
+      const id = Number(c.req.param("id"));
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return c.json({ error: "id must be a positive integer" }, 400);
+      }
+      try {
+        if (!removeMonitoringExclusion(id)) return c.json({ error: "Exclusion not found" }, 404);
+        return c.json({ success: true }, 200);
+      } catch (error) {
+        return sendError(c, error, "Failed to remove the exclusion");
+      }
+    },
+  );

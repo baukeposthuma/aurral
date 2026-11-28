@@ -27,10 +27,15 @@ const trackTitle = (track: TrackRef | null | undefined) =>
 
 interface TrackMonitoringOptions {
   canChange: boolean;
+  canStart?: boolean;
   onChanged?: (trackId: TrackId, result: MonitoringResult) => void | Promise<void>;
 }
 
-export function useTrackMonitoring({ canChange, onChanged }: TrackMonitoringOptions) {
+export function useTrackMonitoring({
+  canChange,
+  canStart = canChange,
+  onChanged,
+}: TrackMonitoringOptions) {
   const { showSuccess, showError } = useToast();
   const [pending, setPending] = useState<{ id: TrackId; monitored: boolean } | null>(null);
   const [confirming, setConfirming] = useState<TrackRef | null>(null);
@@ -62,8 +67,9 @@ export function useTrackMonitoring({ canChange, onChanged }: TrackMonitoringOpti
     track: TrackRef,
     { aurral = false, hasFile = false, downloadPending = false }: TrackMenuOptions = {},
   ) => {
-    if (!aurral || !canChange || !Number.isInteger(Number(track?.id))) return null;
+    if (!aurral || !canStart || !Number.isInteger(Number(track?.id))) return null;
     const monitored = isMonitored(track);
+    if (monitored && !canChange) return null;
     if (!getMonitoringMenuAction({ monitored, hasMissing: !hasFile })) return null;
     return {
       id: "monitoring",

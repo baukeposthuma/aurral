@@ -36,6 +36,7 @@ interface UseArtistMonitoringOptions {
   mbid: string | null | undefined;
   artistName?: string;
   canChange?: boolean;
+  canStart?: boolean;
   canAdd?: boolean;
   onChanged?: (() => unknown) | null;
 }
@@ -62,6 +63,7 @@ export function useArtistMonitoring({
   mbid,
   artistName = "",
   canChange = false,
+  canStart = canChange,
   canAdd = false,
   onChanged = null,
 }: UseArtistMonitoringOptions) {
@@ -126,12 +128,16 @@ export function useArtistMonitoring({
     return null;
   })();
 
-  const canMonitor = state ? (state.added ? canChange : canAdd) : false;
+  const monitored = isArtistMonitored(state);
+  // Starting monitoring alone turns it on with the default rules; changing the
+  // rules or stopping needs the full permission.
+  const startOnly = !canChange && canStart && !monitored;
+  const canMonitor = state ? (state.added ? canChange || startOnly : canAdd) : false;
 
   return {
     pending,
     downloading: isArtistDownloading(mbid),
-    monitored: isArtistMonitored(state),
+    monitored,
     label: describeArtistMonitoring(state),
     reason,
     monitoringItems: canMonitor
@@ -139,9 +145,11 @@ export function useArtistMonitoring({
           state,
           onSelect: choose,
           onEditRules: () => setRulesOpen(true),
-        }).map((item) =>
-          item.id === "monitor:rules" ? { ...item, icon: SlidersHorizontal } : item,
-        )
+        })
+          .filter((item) => !startOnly || item.id === "monitor:on")
+          .map((item) =>
+            item.id === "monitor:rules" ? { ...item, icon: SlidersHorizontal } : item,
+          )
       : [],
     dialog:
       mbid && rulesOpen ? (
