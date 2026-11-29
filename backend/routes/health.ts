@@ -257,7 +257,16 @@ type BootstrapPayload = {
     active: boolean;
     reason: string | null;
   };
+  publicUrl?: string;
 };
+
+const publicUrl = (() => {
+  const value = String(process.env.AURRAL_PUBLIC_URL || "").trim();
+  if (!URL.canParse(value)) return null;
+  const url = new URL(value);
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
+})();
 
 function buildBootstrapPayload(req: CredentialRequest) {
   const settings = dbOps.getSettings();
@@ -300,6 +309,7 @@ function buildBootstrapPayload(req: CredentialRequest) {
     if (wrapped) payload.wrapped = { year: wrapped.year, preview: wrapped.preview };
     const lidarrConversion = currentUser.role === "admin" ? pendingLidarrConversion() : null;
     if (lidarrConversion) payload.lidarrConversion = lidarrConversion;
+    if (publicUrl) payload.publicUrl = publicUrl;
     payload.rootFolderConfigured = Boolean(resolveDownloadRoot());
     payload.ticketmasterConfigured = !!getTicketmasterApiKey();
     payload.inboxEnabled = Object.values(settings.inbox).some(Boolean);

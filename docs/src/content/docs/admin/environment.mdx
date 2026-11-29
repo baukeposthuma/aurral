@@ -58,10 +58,11 @@ Set most options in the web UI. Use these variables in your Compose file when yo
 
 ## Cross-origin clients
 
-| Variable            | Purpose                                                                                                              |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `CORS_ORIGIN`       | Comma-separated browser origins that can call Aurral's JSON API. Browser Subsonic clients do not need this variable. |
-| `AURRAL_APP_ORIGIN` | The hosted app's origin, always allowed to call the JSON API. Defaults to `https://music.aurral.org`.                |
+| Variable            | Purpose                                                                                                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CORS_ORIGIN`       | Comma-separated browser origins that can call Aurral's JSON API. Browser Subsonic clients do not need this variable.                                                               |
+| `AURRAL_APP_ORIGIN` | The hosted app's origin, always allowed to call the JSON API. Defaults to `https://music.aurral.org`.                                                                              |
+| `AURRAL_PUBLIC_URL` | The address people use to open your Aurral, such as `https://music.example.com`. **Copy link** in the share window uses it. Without it, the link uses the address in your browser. |
 
 ## Metadata
 

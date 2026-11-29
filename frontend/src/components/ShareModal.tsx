@@ -7,7 +7,10 @@ import { parseResponse, type InferResponseType } from "hono/client";
 import { shareLinksClient } from "../utils/api/clients/shareLinks.ts";
 import { getApiErrorText } from "../utils/api/errors.ts";
 import { Select } from "./Select";
-import { shareLink, type ShareItem, type ShareKind } from "../utils/shareLink";
+import { copyText, shareLink, type ShareItem, type ShareKind } from "../utils/shareLink";
+import { serverItemPath, serverLink } from "../utils/serverLink.ts";
+import { activeServer, HOSTED } from "../utils/server.ts";
+import { getAppBasePath } from "../utils/basePath.ts";
 import { formatDateTime } from "../utils/dateTime.ts";
 import { DotLoader } from "./DotLoader";
 import PillToggle from "./PillToggle";
@@ -128,7 +131,7 @@ export function ShareModal({
   const item = request?.item;
   const label = request?.label || "";
   const kind = item?.kind || "track";
-  const { user } = useAuth();
+  const { user, bootstrap } = useAuth();
   const hasAccount = user?.id != null && Number(user.id) > 0;
   const { showSuccess, showError } = useToast();
   const queryClient = useQueryClient();
@@ -150,6 +153,12 @@ export function ShareModal({
               : [],
       })
     : null;
+
+  const serverBase =
+    bootstrap?.publicUrl ||
+    (HOSTED ? activeServer?.address || null : `${window.location.origin}${getAppBasePath()}`);
+  const serverUrl =
+    hasAccount && item ? serverLink(serverBase, serverItemPath(item, manifest)) : null;
 
   const availability = useQuery({
     queryKey: ["share-links", "availability", refs],
@@ -206,6 +215,19 @@ export function ShareModal({
         duration: 8000,
       });
     }
+  };
+
+  const copyServerLink = async (url: string) => {
+    if (await copyText(url)) {
+      showSuccess("Link copied");
+      onClose();
+      return;
+    }
+    showError({
+      message: "Could not copy the link. Open it to copy the address.",
+      action: { label: "Open link", onClick: () => window.open(url, "_blank", "noopener") },
+      duration: 8000,
+    });
   };
 
   const busy = create.isPending;
@@ -335,6 +357,22 @@ export function ShareModal({
                 </div>
               </div>
             </>
+          ) : null}
+          {serverUrl ? (
+            <div className="share-modal__option">
+              <span className="share-modal__label">Link on this server</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={busy}
+                onClick={() => copyServerLink(serverUrl)}
+              >
+                Copy link
+              </button>
+              <p className="settings-page__hint">
+                Opens it on {new URL(serverUrl).host} for people with an account there.
+              </p>
+            </div>
           ) : null}
           {kind === "playlist" && hasAccount ? (
             <p className="settings-page__hint">
