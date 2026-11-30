@@ -529,6 +529,12 @@ test("album activity excludes hidden member identities from an authorized respon
     ...privateEntry,
     metadata: { ...privateEntry.metadata, ownerUserId: 99 },
   });
+  const publicEntry = dbOps.getAurralHistoryById(`aurral-track_download-${ids[0]}`);
+  assert.ok(publicEntry != null);
+  dbOps.insertAurralHistory({
+    ...publicEntry,
+    metadata: { ...publicEntry.metadata, userId: 42, username: "listener" },
+  });
   const { getAurralHistoryRequests } =
     await import("../../backend/services/aurralHistoryRequests.ts");
   const visible = (

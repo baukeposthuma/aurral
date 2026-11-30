@@ -110,13 +110,15 @@ const canViewPlaylistActivity = (
   user: RequesterUser | null | undefined,
   playlistId: unknown,
   ownerUserId: unknown = undefined,
+  requesterId: unknown = null,
 ) => {
   if (!user || user.role === "admin") return true;
   if (ownerUserId !== undefined) {
     return ownerUserId != null && Number(ownerUserId) === Number(user.id);
   }
   const id = String(playlistId || "").trim();
-  if (!id || id === "library") return true;
+  if (!id || id === "library")
+    return requesterId != null && Number(requesterId) === Number(user.id);
   const flow = flowPlaylistConfig.getFlow(id);
   if (flow) return flowPlaylistConfig.canUserAccessFlow(user, flow);
   const playlist = flowPlaylistConfig.getStaticPlaylist(id);
@@ -542,7 +544,12 @@ export const getAurralHistoryRequests = async (user: RequestUser | null = null) 
   for (const { job, historyId } of unlisted) {
     const entry = storedEntries.get(historyId) || buildActiveTrackHistory(job);
     if (
-      !canViewPlaylistActivity(user, entry.metadata?.playlistId || entry.metadata?.playlistType)
+      !canViewPlaylistActivity(
+        user,
+        entry.metadata?.playlistId || entry.metadata?.playlistType,
+        undefined,
+        requesterFromMetadata(entry.metadata)?.userId,
+      )
     ) {
       continue;
     }
@@ -556,6 +563,7 @@ export const getAurralHistoryRequests = async (user: RequestUser | null = null) 
       user,
       entry.metadata?.playlistId || entry.metadata?.playlistType,
       entry.metadata?.ownerUserId,
+      requesterFromMetadata(entry.metadata)?.userId,
     );
   const expanded = expandAlbumGrabHistory(entries, now - MAX_AGE_MS, canViewEntry);
   const otherJobs = downloadTracker.getJobs(

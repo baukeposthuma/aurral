@@ -119,7 +119,7 @@ import {
 } from "./providers/metadataProvider.ts";
 import { isSilenceTrack, isUnknownTitle } from "./trackMatching/titleText.ts";
 import { VARIOUS_ARTISTS_MBID, isVariousArtistsCredit } from "../../lib/artistCredit.ts";
-import { recordTrackJobQueued } from "./aurralHistoryService.ts";
+import { recordTrackJobQueued, type RequesterUser } from "./aurralHistoryService.ts";
 const metadataLookups = new PQueue({ concurrency: 4 });
 
 type LibraryArtistRecord = ReturnType<typeof getLibraryForAlbumReferences>["artists"][number];
@@ -291,6 +291,7 @@ type AlbumAddOptions = {
   edition?: string | null;
   releaseMbid?: string | null;
   cause?: JobCause;
+  requester?: RequesterUser | null;
 };
 
 function resolveMonitoringRequest(
@@ -762,7 +763,7 @@ export class LibraryManager {
     const artist: MethodResult<"_addArtist"> = await this._addArtist(mbid, artistName, options);
     if (artist?.error || options.albumOnly) return artist;
     const { request } = resolveMonitoringRequest(options.monitoring);
-    return request ? this.applyArtistMonitoring(mbid, request) : artist;
+    return request ? this.applyArtistMonitoring(mbid, request, options.user) : artist;
   }
 
   getArtist(reference: unknown) {
@@ -1018,7 +1019,7 @@ export class LibraryManager {
     if (hasActiveJob) {
       for (const jobId of jobIds) {
         const job = downloadTracker.getJob(jobId);
-        if (job) recordTrackJobQueued(job, options.user);
+        if (job) recordTrackJobQueued(job, options.user ?? options.requester);
       }
     }
 
@@ -1212,6 +1213,7 @@ export class LibraryManager {
     artist: MonitoringArtist,
     effective: ArtistMonitoring,
     plan: MonitoringPlan,
+    user: LibraryUser = null,
   ) {
     if (!plan.releases.length && !plan.topTracks.length) return false;
     enqueueSystemTask({
@@ -1220,6 +1222,7 @@ export class LibraryManager {
       token: monitoringToken(effective),
       releaseGroups: plan.releases.map(({ id, title }) => ({ id, title })),
       topTracks: plan.topTracks,
+      ...(user && { requester: { id: user.id, username: user.username, role: user.role } }),
     });
     return true;
   }
@@ -1257,10 +1260,14 @@ export class LibraryManager {
       const created: MethodResult<"_addArtist"> = await this._addArtist(mbid, name, { user });
       if (created?.error) return created;
     }
-    return this.applyArtistMonitoring(mbid, resolved.request);
+    return this.applyArtistMonitoring(mbid, resolved.request, user);
   }
 
-  async applyArtistMonitoring(mbid: string, request: MonitoringRequest | null) {
+  async applyArtistMonitoring(
+    mbid: string,
+    request: MonitoringRequest | null,
+    user: LibraryUser = null,
+  ) {
     const artist = libraryArtistFallback(mbid);
     if (!artist) {
       return { error: "Artist not found in the library", statusCode: 404 };
@@ -1276,7 +1283,7 @@ export class LibraryManager {
       const plan = await this.planArtistMonitoring(currentArtist, effective);
       if (plan.error) return plan;
       db.transaction(() => this._storeArtistMonitoring(artistId, stored, defaults)).immediate();
-      const queued = this._enqueueMonitoringApply(currentArtist, effective, plan);
+      const queued = this._enqueueMonitoringApply(currentArtist, effective, plan, user);
       return {
         ...(libraryArtistFallback(artistId) || currentArtist),
         ...describeMonitoring(effective, defaults),
@@ -1435,11 +1442,13 @@ export class LibraryManager {
     releaseGroups = [],
     topTracks = [],
     token = null,
+    requester = null,
   }: {
     artistMbid?: string;
     releaseGroups?: Pick<PlannedRelease, "id" | "title">[];
     topTracks?: PlannedTopTrack[];
     token?: string | null;
+    requester?: RequesterUser | null;
   } = {}) {
     const results = [];
     const artist = libraryArtistFallback(artistMbid);
@@ -1459,6 +1468,7 @@ export class LibraryManager {
             artistMbid,
             monitoringToken: expectedToken,
             edition: effective?.rules.edition,
+            requester,
           },
         );
         if (album?.error) {
@@ -1483,7 +1493,7 @@ export class LibraryManager {
       }
     }
     if (artist && topTracks.length > 0)
-      await this._acquireTopTracks(artist, topTracks, expectedToken);
+      await this._acquireTopTracks(artist, topTracks, expectedToken, requester);
     return results;
   }
 
@@ -1491,6 +1501,7 @@ export class LibraryManager {
     artist: LibraryArtistProjection,
     topTracks: PlannedTopTrack[],
     token: string | null,
+    requester: RequesterUser | null = null,
   ) {
     const { requestLibraryTrack } = await import("./libraryTrackRequests.ts");
     const exclusions = indexArtistExclusions(artist.mbid);
@@ -1507,7 +1518,7 @@ export class LibraryManager {
             trackMbid: track.mbid || null,
             durationMs: track.durationMs || undefined,
           },
-          { automatic: true },
+          { automatic: true, user: requester },
         );
       } catch (error) {
         const failure = asAppError(error);

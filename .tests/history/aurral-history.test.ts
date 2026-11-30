@@ -856,11 +856,11 @@ test("activity tells each viewer which downloads they can control and review", a
     [inFlow]: neither,
     [removed]: neither,
   });
-  assert.deepEqual(await actionsFor({ ...requester, id: 4, permissions: access }), {
-    [pending]: neither,
-    [held]: neither,
-    [removed]: neither,
-  });
+  assert.deepEqual(
+    await actionsFor({ ...requester, id: 4, permissions: access }),
+    {},
+    "another user's Library downloads stay out of Activity",
+  );
 });
 
 test("completed library downloads without an album MBID link to their indexed Library album", async () => {

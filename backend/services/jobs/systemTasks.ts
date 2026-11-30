@@ -50,10 +50,19 @@ const stringList = (value: unknown) =>
 const recordList = (value: unknown) =>
   v.is(v.array(v.unknown()), value) ? value.filter((entry) => v.is(v.looseObject({}), entry)) : [];
 
+function parseRequester(value: unknown) {
+  if (!v.is(v.looseObject({}), value)) return null;
+  const { id, username, role } = value;
+  return typeof id === "number" && typeof username === "string" && typeof role === "string"
+    ? { id, username, role }
+    : null;
+}
+
 function parseMonitoringApply(payload: Payload): MonitoringApply {
   return {
     artistMbid: stringOrNull(payload.artistMbid) ?? undefined,
     token: stringOrNull(payload.token),
+    requester: parseRequester(payload.requester),
     releaseGroups: recordList(payload.releaseGroups).flatMap(({ id, title }) =>
       typeof id === "string" && typeof title === "string" ? [{ id, title }] : [],
     ),

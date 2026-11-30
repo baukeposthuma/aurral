@@ -416,6 +416,12 @@ test("monitoring an Aurral artist with the default rules queues its studio album
     downloadTracker.getAll().map((job) => `${job.albumMbid}:${job.requestGroupId}`),
   );
   assert.equal(groups.size, 3);
+  const queued = dbOps.getAurralHistory().filter((entry) => entry.kind === "track_download");
+  assert.ok(queued.length > 0);
+  assert.ok(
+    queued.every((entry) => entry.metadata?.userId === 1),
+    "Activity names who started monitoring as the requester",
+  );
 
   const monitoredAgain = await monitorWith({ monitored: true });
   assert.equal(monitoredAgain.statusCode, 200);
