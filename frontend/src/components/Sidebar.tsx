@@ -164,7 +164,12 @@ function Sidebar({ mode, width = 208, onToggle, onRestorePlayer, playerMenuRef }
         </TooltipButton>
         <RouteLink to="/" className="sidebar-logo-link">
           <img src={logo.src} alt="Aurral logo" className={`sidebar-logo${logo.className}`} />
-          <span className="sidebar-title">Aurral</span>
+          <span className="sidebar-title">
+            Aurral
+            <span className="sidebar-title__plus" aria-hidden="true">
+              +
+            </span>
+          </span>
         </RouteLink>
       </div>
       <aside

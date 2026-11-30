@@ -73,6 +73,7 @@
   --aurral-control-on: light-dark(#2563eb, #3b82f6);
   --aurral-control-on-contrast: light-dark(#ffffff, #07111f);
   --aurral-rating: #ffd700;
+  --aurral-brand: #84cc16;
   --aurral-info: light-dark(#2563eb, #60a5fa);
   --aurral-review: light-dark(#7c3aed, #a78bfa);
   --aurral-success: light-dark(#15803d, #22c55e);
@@ -2178,6 +2179,11 @@ textarea:disabled {
 :root[data-desktop]
   :is(.login-card, .onboarding-card-shell, [role="dialog"], [role="menu"], [role="listbox"]) {
   -webkit-app-region: no-drag;
+}
+
+.sidebar-title__plus {
+  margin-inline-start: 0.1em;
+  color: var(--aurral-brand);
 }
 
 .sidebar-body {
