@@ -13,6 +13,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
+import type { DragEndEvent, UniqueIdentifier } from "@dnd-kit/core";
 import { defaultRangeExtractor, measureElement, useVirtualizer } from "@tanstack/react-virtual";
 import {
   AlertTriangle,
@@ -34,7 +35,11 @@ import Tooltip from "./Tooltip";
 import TooltipButton from "./TooltipButton";
 import RouteLink from "./RouteLink";
 import { MainScrollContext } from "../contexts/mainScrollContext.ts";
-import { playlistDragProps, type PlaylistDrag } from "../utils/playlistDrag.ts";
+import {
+  playlistDragProps,
+  pointerPlaylistDrag,
+  type PlaylistDrag,
+} from "../utils/playlistDrag.ts";
 
 const SortableTrackList = lazy(() => import("./SortableTrackList.tsx"));
 
@@ -109,6 +114,22 @@ export type TrackListRow = {
 };
 
 export { FavoriteButton } from "./FavoriteButton";
+
+// Outside its list a dragged track shrinks to the card a dragged sidebar
+// playlist shows, so the playlists it can drop on stay in view.
+function TrackDragCard({ row }: { row: TrackListRow }) {
+  return (
+    <div className="track-drag-card">
+      <TrackCover cover={row.cover ? { src: row.cover.src, label: row.cover.label } : null} />
+      <span className="sidebar-player__copy">
+        <span className="sidebar-player__title">{row.title}</span>
+        {row.artist?.label ? (
+          <span className="sidebar-player__subtitle">{row.artist.label}</span>
+        ) : null}
+      </span>
+    </div>
+  );
+}
 
 export function PlayingIndicator({ row }: { row: Pick<TrackListRow, "loading" | "playing"> }) {
   const state = row.loading ? "loading" : row.playing ? "playing" : "paused";
@@ -254,10 +275,12 @@ export function TrackList({
   showAddedBy = false,
   wideTime = false,
   onReorder = null,
+  onDragReorder = null,
 }: {
   label: string;
   rows: TrackListRow[];
   onReorder?: ((keys: TrackListRow["key"][]) => void) | null;
+  onDragReorder?: ((keys: TrackListRow["key"][]) => void) | null;
   showYear?: boolean;
   showReason?: boolean;
   showAddedBy?: boolean;
@@ -283,8 +306,64 @@ export function TrackList({
   const ids = useMemo(() => rows.map((row) => row.key), [rows]);
   const getItemKey = useCallback((index: number) => items[index]?.key ?? index, [items]);
   const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const sortsByMouse = !onReorder && Boolean(onDragReorder);
+  const [outside, setOutside] = useState(false);
+  const [sortingByMouse, setSortingByMouse] = useState(false);
+  const listBounds = useRef<{ left: number; right: number } | null>(null);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const stopFollowing = useRef<(() => void) | null>(null);
+  const sidebarDrag = useRef<ReturnType<typeof pointerPlaylistDrag> | null>(null);
+  const isOutside = (x: number) => {
+    const bounds = listBounds.current;
+    return bounds !== null && (x < bounds.left || x > bounds.right);
+  };
+
+  // Past the list's edge a dragged track drops onto sidebar playlists.
+  // dnd-kit reports the moved distance after its modifiers, so the pointer is
+  // followed here.
+  const mouseSorting = {
+    isOutside,
+    onPickUp: (id: UniqueIdentifier) => {
+      setPickedKey(String(id));
+      setSortingByMouse(true);
+      const box = listNode?.getBoundingClientRect();
+      listBounds.current = box ? { left: box.left, right: box.right } : null;
+      const drag = rows.find((row) => row.key === id)?.drag;
+      sidebarDrag.current = drag ? pointerPlaylistDrag(drag) : null;
+      const follow = (event: MouseEvent) => {
+        const { clientX: x, clientY: y } = event;
+        pointer.current = { x, y };
+        const past = isOutside(x);
+        setOutside(past);
+        if (past) sidebarDrag.current?.move(x, y);
+        else sidebarDrag.current?.leave();
+      };
+      window.addEventListener("mousemove", follow);
+      stopFollowing.current = () => window.removeEventListener("mousemove", follow);
+    },
+    onDrop: (event: DragEndEvent | null) => {
+      const at = pointer.current;
+      const past = event !== null && at !== null && isOutside(at.x);
+      const bridge = sidebarDrag.current;
+      stopFollowing.current?.();
+      stopFollowing.current = null;
+      sidebarDrag.current = null;
+      listBounds.current = null;
+      pointer.current = null;
+      setOutside(false);
+      setSortingByMouse(false);
+      if (past && at && bridge) {
+        bridge.drop(at.x, at.y);
+        return true;
+      }
+      bridge?.cancel();
+      return false;
+    },
+  };
   const pickedIndex =
-    pickedKey === null || !onReorder ? -1 : items.findIndex((item) => item.key === pickedKey);
+    pickedKey === null || !(onReorder || sortsByMouse)
+      ? -1
+      : items.findIndex((item) => item.key === pickedKey);
 
   const scroller = use(MainScrollContext);
   const windowed = variant !== "compact" && scroller !== null;
@@ -382,6 +461,9 @@ export function TrackList({
         }
         data-library-menu-target={row.menu || row.menuElement ? true : undefined}
         {...(drag || index === null ? {} : playlistDragProps(row.drag))}
+        {...(drag?.activator && index !== null
+          ? { ...drag.activator, onDragStart: (event) => event.preventDefault() }
+          : {})}
         role={index === null ? undefined : "listitem"}
         aria-current={row.active ? "true" : undefined}
       >
@@ -496,7 +578,7 @@ export function TrackList({
         ) : (
           <span />
         )}
-        {drag ? (
+        {drag?.handle ? (
           drag.handle
         ) : row.favorite && !selection ? (
           <FavoriteButton
@@ -590,17 +672,17 @@ export function TrackList({
       ref: () => undefined,
       style: {},
       dragging: true,
-      handle: (
+      handle: onReorder ? (
         <span className="native-library-track__grip" aria-hidden="true">
           <GripVertical aria-hidden="true" />
         </span>
-      ),
+      ) : null,
     });
   };
 
   return (
     <div
-      className={`native-library-track-list native-library-track-list--${variant}${showYear ? " native-library-track-list--year" : ""}${showReason ? " native-library-track-list--reason" : ""}${showAddedBy ? " native-library-track-list--added-by" : ""}${wideTime ? " native-library-track-list--wide-time" : ""}${showPopular ? " native-library-track-list--popular" : ""}`}
+      className={`native-library-track-list native-library-track-list--${variant}${showYear ? " native-library-track-list--year" : ""}${showReason ? " native-library-track-list--reason" : ""}${showAddedBy ? " native-library-track-list--added-by" : ""}${wideTime ? " native-library-track-list--wide-time" : ""}${showPopular ? " native-library-track-list--popular" : ""}${sortingByMouse ? " is-mouse-sorting" : ""}`}
     >
       {variant === "compact" ? null : (
         <div
@@ -650,6 +732,21 @@ export function TrackList({
             onReorder={onReorder}
             overlay={overlayRow}
             onPickUp={(id) => setPickedKey(String(id))}
+          >
+            {(SortableRow) => renderList(SortableRow)}
+          </SortableTrackList>
+        </Suspense>
+      ) : sortsByMouse && onDragReorder ? (
+        <Suspense fallback={renderList(null)}>
+          <SortableTrackList
+            ids={ids}
+            titleOf={(id) => rows.find((row) => row.key === id)?.title || "Track"}
+            onReorder={onDragReorder}
+            overlay={(id) => {
+              const row = rows.find((entry) => entry.key === id);
+              return outside && row ? <TrackDragCard row={row} /> : overlayRow(id);
+            }}
+            mouse={mouseSorting}
           >
             {(SortableRow) => renderList(SortableRow)}
           </SortableTrackList>

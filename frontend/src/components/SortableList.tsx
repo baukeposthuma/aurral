@@ -4,12 +4,15 @@ import {
   DragOverlay,
   KeyboardCode,
   KeyboardSensor,
+  MouseSensor,
   PointerSensor,
   closestCenter,
   useSensor,
   useSensors,
   type Announcements,
+  type CollisionDetection,
   type DragEndEvent,
+  type Modifiers,
   type DragStartEvent,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
@@ -48,6 +51,9 @@ export function SortableList<Id extends UniqueIdentifier>({
   onReorder,
   overlay,
   onPickUp,
+  mouseOnly = false,
+  collisionDetection = closestCenter,
+  modifiers = [restrictToVerticalAxis],
   onDrop,
   children,
 }: {
@@ -56,14 +62,22 @@ export function SortableList<Id extends UniqueIdentifier>({
   onReorder: (ids: Id[]) => void;
   overlay?: (id: UniqueIdentifier) => ReactNode;
   onPickUp?: (id: UniqueIdentifier) => void;
-  onDrop?: () => void;
+  // A whole row picked up by the mouse, leaving touch free to scroll.
+  mouseOnly?: boolean;
+  collisionDetection?: CollisionDetection;
+  modifiers?: Modifiers;
+  // Returns true when it handled the drop somewhere else than the list.
+  onDrop?: (event: DragEndEvent | null) => boolean | void;
   children: ReactNode;
 }) {
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, keyboardCodes }),
-  );
+  const pointer = useSensor(PointerSensor, { activationConstraint: { distance: 4 } });
+  const mouse = useSensor(MouseSensor, { activationConstraint: { distance: 4 } });
+  const keyboard = useSensor(KeyboardSensor, {
+    coordinateGetter: sortableKeyboardCoordinates,
+    keyboardCodes,
+  });
+  const sensors = useSensors(...(mouseOnly ? [mouse] : [pointer, keyboard]));
   const indexOf = (id: UniqueIdentifier) => ids.findIndex((entry) => entry === id);
   const positionOf = (id: UniqueIdentifier) => `position ${indexOf(id) + 1} of ${ids.length}`;
   const announcements: Announcements = {
@@ -76,9 +90,10 @@ export function SortableList<Id extends UniqueIdentifier>({
       `Reordering cancelled. ${titleOf(active.id)} stays at ${positionOf(active.id)}.`,
   };
 
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
     setActiveId(null);
-    onDrop?.();
+    if (onDrop?.(event) === true) return;
     if (!over || active.id === over.id) return;
     const from = indexOf(active.id);
     const to = indexOf(over.id);
@@ -89,8 +104,8 @@ export function SortableList<Id extends UniqueIdentifier>({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
-      modifiers={[restrictToVerticalAxis]}
+      collisionDetection={collisionDetection}
+      modifiers={modifiers}
       accessibility={{ announcements }}
       onDragStart={(event) => {
         swallowClickAfterPointerDrag(event);
@@ -100,13 +115,17 @@ export function SortableList<Id extends UniqueIdentifier>({
       onDragEnd={handleDragEnd}
       onDragCancel={() => {
         setActiveId(null);
-        onDrop?.();
+        onDrop?.(null);
       }}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         {children}
       </SortableContext>
-      {overlay ? <DragOverlay>{activeId === null ? null : overlay(activeId)}</DragOverlay> : null}
+      {overlay ? (
+        <DragOverlay className="sortable-drag-overlay">
+          {activeId === null ? null : overlay(activeId)}
+        </DragOverlay>
+      ) : null}
     </DndContext>
   );
 }

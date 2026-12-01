@@ -76,6 +76,46 @@ export function playlistDragProps(drag: PlaylistDrag | null | undefined) {
   };
 }
 
+// A track sorted with the mouse is not a browser drag, so outside its list it
+// hands the sidebar the same drag events a browser drag would.
+export function pointerPlaylistDrag(drag: PlaylistDrag) {
+  let over: Element | null = null;
+  const fire = (type: string, target: Element, x: number, y: number, related: Element | null) =>
+    target.dispatchEvent(
+      new DragEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: x,
+        clientY: y,
+        relatedTarget: related,
+        dataTransfer: new DataTransfer(),
+      }),
+    );
+  const leave = (x: number, y: number, next: Element | null) => {
+    if (over && over !== next) fire("dragleave", over, x, y, next);
+    over = next;
+  };
+  setActive(drag);
+  return {
+    move: (x: number, y: number) => {
+      const target = document.elementFromPoint(x, y);
+      leave(x, y, target);
+      if (target) fire("dragover", target, x, y, null);
+    },
+    leave: () => leave(0, 0, null),
+    drop: (x: number, y: number) => {
+      const target = document.elementFromPoint(x, y);
+      leave(x, y, target);
+      if (target) fire("drop", target, x, y, null);
+      setActive(null);
+    },
+    cancel: () => {
+      leave(0, 0, null);
+      setActive(null);
+    },
+  };
+}
+
 export const tracksLabel = (count: number) => `${count} ${count === 1 ? "track" : "tracks"}`;
 
 export const combinedDrag = (label: string, drags: (PlaylistDrag | null | undefined)[]) => {

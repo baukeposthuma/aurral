@@ -2446,6 +2446,14 @@ textarea:disabled {
   opacity: 0.4;
 }
 
+/* A track dragged with the mouse still hovers what it passes, so during a drag only the drop cues show. */
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-playlist.is-drag-active:not(.is-active, .is-drop-target):hover {
+    color: var(--aurral-text-muted);
+    background: transparent;
+  }
+}
+
 .sidebar-playlist.is-drop-target {
   background: var(--aurral-surface-selected);
   box-shadow: inset 0 0 0 2px var(--aurral-accent);
@@ -2469,6 +2477,34 @@ textarea:disabled {
 
 .sidebar-playlist.is-drop-after::after {
   bottom: -1px;
+}
+
+.sortable-drag-overlay {
+  pointer-events: none;
+}
+
+.track-drag-card {
+  display: flex;
+  width: max-content;
+  max-width: 18rem;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.375rem 0.75rem 0.375rem 0.375rem;
+  border-radius: var(--aurral-radius-sm);
+  background: var(--aurral-surface-popover);
+  box-shadow:
+    var(--aurral-shadow-popover),
+    inset 0 0 0 1px var(--aurral-border-overlay);
+  color: var(--aurral-text);
+  font-size: var(--aurral-font-base);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.track-drag-card .native-library-track__cover {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
 }
 
 .playlist-drag-ghost {
@@ -8914,6 +8950,11 @@ button.native-library-card__artist:focus-visible {
   height: 1rem;
 }
 
+/* Rows slide under a track sorted with the mouse; without pointer events they don't light up as it passes. */
+.native-library-track-list.is-mouse-sorting .native-library-track {
+  pointer-events: none;
+}
+
 .native-library-track.is-drag-source {
   opacity: 0;
 }
@@ -8921,8 +8962,10 @@ button.native-library-card__artist:focus-visible {
 .native-library-track.is-dragging {
   position: relative;
   z-index: var(--aurral-z-raised);
-  background: var(--aurral-surface-raised);
-  box-shadow: var(--aurral-shadow-popover);
+  background: var(--aurral-surface-popover);
+  box-shadow:
+    var(--aurral-shadow-popover),
+    inset 0 0 0 1px var(--aurral-border-overlay);
 }
 
 .native-library-track__favorite,

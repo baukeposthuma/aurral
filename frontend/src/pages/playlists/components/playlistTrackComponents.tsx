@@ -647,7 +647,7 @@ export function PlaylistTracksPanel<T extends PlaylistPanelTrack>({
   const allVisibleSelected =
     visibleTracks.length > 0 && visibleTracks.every((track) => selectedIds.has(track.id));
   const inPlaylistOrder = sortKey === "index" && sortDirection === "asc";
-  const canReorder = editMode && inPlaylistOrder && !normalizedQuery;
+  const canReorder = inPlaylistOrder && !normalizedQuery && Boolean(onReorder);
   const moveTrack = inPlaylistOrder ? onMoveTrack : undefined;
   const isSourceActive = matchesSource(playbackSource);
   const currentTrackId = isSourceActive && currentTrack?.id ? currentTrack.id : null;
@@ -1104,7 +1104,14 @@ export function PlaylistTracksPanel<T extends PlaylistPanelTrack>({
           wideTime={rows.some((row) => typeof row.time !== "string")}
           sort={{ key: sortKey, direction: sortDirection, onSort: handleSort }}
           onReorder={
-            onReorder && canReorder ? (keys) => onReorder(keys.map((key) => String(key))) : null
+            onReorder && canReorder && editMode
+              ? (keys) => onReorder(keys.map((key) => String(key)))
+              : null
+          }
+          onDragReorder={
+            onReorder && canReorder && !editMode
+              ? (keys) => onReorder(keys.map((key) => String(key)))
+              : null
           }
           selection={
             editMode

@@ -87,7 +87,7 @@ function SidebarPlaylistRow({
       ref={setNodeRef}
       to={entry.path}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`sidebar-link sidebar-link--${iconsOnly ? "icons" : "full"} sidebar-playlist${active ? " is-active" : ""}${isDragging ? " is-dragging" : ""}${dragActive && zone ? dropZoneClass[zone] : ""}${muted ? " is-drop-muted" : ""}`}
+      className={`sidebar-link sidebar-link--${iconsOnly ? "icons" : "full"} sidebar-playlist${active ? " is-active" : ""}${isDragging ? " is-dragging" : ""}${dragActive ? " is-drag-active" : ""}${dragActive && zone ? dropZoneClass[zone] : ""}${muted ? " is-drop-muted" : ""}`}
       aria-current={active ? "page" : undefined}
       aria-label={iconsOnly ? entry.name : undefined}
       aria-roledescription={attributes["aria-roledescription"]}
