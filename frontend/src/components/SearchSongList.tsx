@@ -40,7 +40,7 @@ const coverPlaceholder = (
   </span>
 );
 
-function songQueueTrack(song: SearchItem) {
+export function songQueueTrack(song: SearchItem) {
   const track = {
     id: song.id,
     title: song.title,

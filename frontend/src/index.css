@@ -9539,6 +9539,16 @@ button.native-library-genre-row:focus-visible {
   cursor: pointer;
 }
 
+.playlist-recommendations {
+  margin-top: 2.5rem;
+}
+
+.playlist-recommendations .native-library-section-heading h2 {
+  font-size: var(--aurral-font-xl);
+  letter-spacing: var(--aurral-tracking-title);
+  line-height: 1.2;
+}
+
 .native-library-detail__edition .select__chevron {
   margin-right: -0.125rem;
 }

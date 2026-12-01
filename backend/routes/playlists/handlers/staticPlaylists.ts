@@ -17,6 +17,7 @@ import {
   type PlaylistTrack,
 } from "../../../services/playlists/playlistTracks.ts";
 import { playlistOperationQueue } from "../../../services/playlists/playlistOperationQueue.ts";
+import { recommendPlaylistTracks } from "../../../services/playlists/playlistRecommendations.ts";
 import { reorderStaticPlaylistTracks } from "../../../services/playlists/playlistOperations.ts";
 import { syncStaticPlaylistImport } from "../../../services/importLists/importListSync.ts";
 import {
@@ -87,6 +88,9 @@ const playlistInput = v.object({
 const enabledInput = v.object({ enabled: v.boolean() });
 const memberInput = v.object({ username: v.pipe(v.string(), v.trim(), v.nonEmpty()) });
 const bulkInput = v.object({ jobIds: v.array(v.string()) });
+const recommendationsInput = v.object({
+  skipArtists: v.optional(v.pipe(v.array(v.string()), v.maxLength(100)), []),
+});
 const orderInput = v.object({
   jobIds: v.pipe(
     v.array(v.string()),
@@ -341,6 +345,28 @@ const staticPlaylistRoutes = new Hono<AppEnv>()
       } catch (error) {
         return c.json(
           { error: "Failed to add playlist tracks", message: asAppError(error)?.message },
+          500,
+        );
+      }
+    },
+  )
+  .post(
+    "/:playlistId/recommendations",
+    requirePlaylistAccess,
+    validate("json", recommendationsInput),
+    async (c) => {
+      const playlist = getAccessibleStaticPlaylist(c.var.user, c.req.param("playlistId"));
+      if (!playlist) return c.json({ error: "Playlist not found" }, 404);
+      try {
+        const tracks = await recommendPlaylistTracks({
+          tracks: playlist.tracks ?? [],
+          userId: c.var.user.id,
+          skipArtists: c.req.valid("json").skipArtists,
+        });
+        return c.json({ tracks }, 200);
+      } catch (error) {
+        return c.json(
+          { error: "Failed to load recommendations", message: asAppError(error)?.message },
           500,
         );
       }
