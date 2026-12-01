@@ -1,9 +1,11 @@
 name: Fork image
 
 # Builds ghcr.io/<owner>/aurral:latest from this fork's own commits replayed on
-# top of the newest upstream main. Nothing is pushed back to the branch: the
-# rebase only happens inside the runner. If the replay conflicts, the job fails
-# and the previous image keeps running.
+# top of the newest upstream main. When the image builds, the replayed commits
+# go back to this fork's main, so the fork never drifts far from upstream and a
+# conflict stays small. If the replay conflicts, the job fails with a summary of
+# the commit and files involved, main is left alone, and the previous image
+# keeps running.
 
 on:
   schedule:
@@ -27,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,11 +40,31 @@ jobs:
       - name: Replay fork commits on upstream main
         id: rebase
         run: |
-          git config user.name "fork-image"
-          git config user.email "fork-image@users.noreply.github.com"
+          git config user.name "Bauke Posthuma"
+          git config user.email "10672630+baukeposthuma@users.noreply.github.com"
           git remote add upstream "${UPSTREAM}"
           git fetch --no-tags upstream main
-          git rebase upstream/main
+          echo "before=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+          if ! git rebase upstream/main; then
+            commit="$(git log -1 --format='%h %s' REBASE_HEAD)"
+            files="$(git diff --name-only --diff-filter=U)"
+            git rebase --abort
+            {
+              echo "## Fork commits conflict with upstream main"
+              echo
+              echo "Replaying the fork on upstream \`$(git rev-parse --short upstream/main)\` stopped at:"
+              echo
+              echo "\`${commit}\`"
+              echo
+              echo "Conflicting files:"
+              echo
+              printf -- '- `%s`\n' ${files}
+              echo
+              echo "Main was left alone and the previous image keeps running. Rebase main onto upstream, resolve these, and push."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::error title=Fork conflicts with upstream::${commit} conflicts in: $(echo ${files})"
+            exit 1
+          fi
           echo "upstream=$(git rev-parse --short upstream/main)" >> "${GITHUB_OUTPUT}"
           echo "head=$(git rev-parse --short HEAD)" >> "${GITHUB_OUTPUT}"
 
@@ -68,3 +90,23 @@ jobs:
             RELEASE_CHANNEL=stable
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The default token cannot push commits that change workflow files, which
+      # upstream sometimes does. A FORK_SYNC_TOKEN secret with Contents and
+      # Workflows write lets those through; without it such a sync is skipped.
+      - name: Move main onto upstream
+        if: github.ref == 'refs/heads/main'
+        env:
+          BEFORE: ${{ steps.rebase.outputs.before }}
+          TOKEN: ${{ secrets.FORK_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "$(git rev-parse HEAD)" = "${BEFORE}" ]; then
+            echo "Main is already on upstream."
+            exit 0
+          fi
+          if git push --force-with-lease="main:${BEFORE}" \
+            "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main; then
+            echo "Main now sits on upstream $(git rev-parse --short upstream/main)." >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "::warning title=Main not moved::The image built, but main could not be moved onto upstream. If upstream changed a workflow file, add a FORK_SYNC_TOKEN secret with Contents and Workflows write."
+          fi
